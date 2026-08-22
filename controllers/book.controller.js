@@ -1,5 +1,6 @@
 import { json } from "express"
 import { createBook, deleteBook, findBookByAuthor, findBookById, findBookByTitle, getAllBook, updateBook } from "../services/book.service.js"
+import { deleteFile, uploadFile } from "../storage/supabse.js"
 
 
 
@@ -33,6 +34,7 @@ export const findBookByTitleController = async (req, res) => {
 export const deleteBookController = async (req, res) => {
   try {
     const { id } = req.params
+    const reqBody = req.body
     const foundBook = await findBookById(id)
     if (!foundBook) {
       return res.status(400).json({
@@ -40,6 +42,10 @@ export const deleteBookController = async (req, res) => {
         message: "book not found",
         data: null
       })
+    }
+    if (reqBody?.filePath) {
+      console.log("file path", reqBody.filePath)
+      const data = await deleteFile(reqBody.filePath)
     }
     const deletedBook = await deleteBook(id)
     if (!deletedBook) {
@@ -55,6 +61,7 @@ export const deleteBookController = async (req, res) => {
       data: deletedBook
     })
   } catch (error) {
+    console.log("error deleteBookController()", error)
     res.status(500).json({
       success: false,
       message: error,
@@ -67,6 +74,8 @@ export const updateBookController = async (req, res) => {
   try {
     const { id } = req.params
     const foundBook = await findBookById(id)
+    const file = req.file
+
     if (!foundBook) {
       return res.status(400).json({
         success: false,
@@ -74,7 +83,31 @@ export const updateBookController = async (req, res) => {
         data: null
       })
     }
-    const updatedBook = await updateBook(id, req.body)
+
+    let uploadedFile
+    if (foundBook?.coverPhoto) {
+      await deleteFile(foundBook.coverPhoto.filePath)
+    }
+    if (file) {
+      uploadedFile = await uploadFile(req.file)
+      if (!uploadFile) return res.status(500).json({
+        message: "Failed to upload file",
+        success: false,
+        data: null
+      })
+    }
+    const modifiedBodyWithouFile = {
+      ...req.body
+    }
+    const modifiedBodyWithFile = {
+      ...req.body,
+      coverPhoto: {
+        filePath: uploadedFile?.path,
+        publicUrl: uploadedFile?.publicUrl
+      }
+    }
+    const updatedBook = await updateBook(id, req.file ? modifiedBodyWithFile : modifiedBodyWithouFile)
+
     if (!updatedBook) {
       return res.status(400).json({
         success: false,
@@ -88,7 +121,7 @@ export const updateBookController = async (req, res) => {
       data: updatedBook
     })
   } catch (error) {
-    // console.log("error updateBookController()", error)
+    console.log("error updateBookController()", error)
     res.status(500).json({
       success: false,
       message: error,
@@ -139,11 +172,35 @@ export const createBookController = async (req, res) => {
         data: null
       })
     }
-    const createdBook = await createBook(req.body)
-    console.log("createdBook ----- ", createdBook)
+
+    console.log(req.body)
+    let uploadedFile
+    if (req.file) {
+      uploadedFile = await uploadFile(req.file)
+      if (!uploadFile) return res.status(500).json({
+        message: "Failed to upload file",
+        success: false,
+        data: null
+      })
+    }
+
+    const modifiedBodyWithouFile = {
+      ...req.body
+    }
+    const modifiedBodyWithFile = {
+      ...req.body,
+      coverPhoto: {
+        filePath: uploadedFile?.path,
+        publicUrl: uploadedFile?.publicUrl
+      }
+    }
+
+    // console.log("body", modifiedBody)
+    const createdBook = await createBook(req.file ? modifiedBodyWithFile : modifiedBodyWithouFile)
+    // console.log("createdBook ----- ", createdBook)
     if (!createdBook) {
       return res.status(400).json({
-        message: createBook,
+        message: "Failed to create book",
         success: false,
         data: null
       })
@@ -155,11 +212,11 @@ export const createBookController = async (req, res) => {
     })
 
   } catch (error) {
+    console.log("error createBookController()", error)
     res.status(500).json({
       message: error,
       success: false,
       data: null,
-
     })
   }
 }

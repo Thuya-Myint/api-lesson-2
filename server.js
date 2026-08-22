@@ -7,11 +7,15 @@ import { connectMongoDB, disconnectMongoDB } from './db/mongo.js'
 import { mongoOptions } from './constants/mongo.js'
 import { routes } from './routes/index.js'
 import morgan from 'morgan'
+import { createSupabaseClient } from './storage/supabse.js'
 
 const app = express()
 const server = http.createServer(app)
+
 const port = config.port
 const mongoURL = config.mongoURL
+const supabaseURL = config.supabaseUrl
+const supabasePubKey = config.supabasePubKey
 
 app.use(cors({
   origin: "*",
@@ -29,13 +33,17 @@ app.use("/api/v1", routes)
 
 try {
   await connectMongoDB(mongoURL, mongoOptions)
+  await createSupabaseClient(supabaseURL, supabasePubKey)
+
   server.listen(port, () => {
     console.log(`server is listening on port:${port}`)
   })
 } catch (error) {
+
   console.error("failed to start server", error)
   await disconnectMongoDB()
   process.exit(1)
+
 }
 
 
